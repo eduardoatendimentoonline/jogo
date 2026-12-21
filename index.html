@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d2733">
+<title>Terra Viva — sobrevivência 2D</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Terra Viva">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0e1620;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#jogo{position:fixed;inset:0}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 0;pointer-events:none;z-index:5}
+#linhaTopo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#status{background:rgba(10,16,24,.72);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 12px;min-width:190px}
+#status .rot{font-size:12px;color:#cfe3ff}
+.barraVida{height:14px;background:#3a0d0d;border-radius:8px;overflow:hidden;margin:3px 0 6px;border:1px solid rgba(255,255,255,.25)}
+#vidaFill{height:100%;background:linear-gradient(90deg,#e33,#f66);width:100%}
+#relogio{font-size:14px;font-weight:700}
+#missao{background:rgba(10,16,24,.72);border:1px solid rgba(255,215,120,.5);border-radius:14px;padding:8px 12px;max-width:46vw}
+#missao .tit{font-size:12px;color:#ffd778;font-weight:800;letter-spacing:.5px}
+#missao .txt{font-size:14px;line-height:1.35}
+#btnPausa{pointer-events:auto;background:rgba(10,16,24,.8);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:10px 14px;font-size:16px}
+#hotbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 86px);display:flex;gap:6px;z-index:6}
+.slot{width:52px;height:52px;background:rgba(10,16,24,.75);border:2px solid rgba(255,255,255,.25);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;position:relative;cursor:pointer}
+.slot.sel{border-color:#ffd778;background:rgba(80,60,10,.85)}
+.slot .qtd{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:800;text-shadow:0 1px 2px #000}
+.slot .nome{font-size:9px;color:#cfe3ff}
+#controles{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:space-between;padding:0 12px;z-index:6;pointer-events:none}
+.grupo{display:flex;gap:10px;pointer-events:auto}
+.btnC{width:64px;height:64px;border-radius:50%;background:rgba(10,16,24,.78);border:2px solid rgba(255,255,255,.35);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center}
+.btnC:active{background:rgba(255,215,120,.5)}
+.btnC.pequeno{width:54px;height:54px;font-size:20px}
+.tela{position:fixed;inset:0;background:rgba(6,10,16,.92);z-index:20;display:flex;align-items:center;justify-content:center;padding:18px}
+.cartao{background:#16222f;border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:22px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto}
+.cartao h1{font-family:Georgia,serif;margin:0 0 8px;font-size:30px;color:#ffd778}
+.cartao h2{margin:14px 0 8px;font-size:19px;color:#ffd778}
+.cartao p{line-height:1.55;font-size:15px;color:#e8f1ff}
+.botao{display:block;width:100%;text-align:center;background:#ffd778;color:#231a00;font-weight:800;font-size:17px;padding:15px;border-radius:14px;border:0;cursor:pointer;margin-top:12px}
+.botao.sec{background:#243447;color:#fff;border:1px solid rgba(255,255,255,.3)}
+.oculto{display:none!important}
+.receita{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1d2c3d;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:10px 12px;margin:8px 0}
+.receita .info{font-size:14px;line-height:1.4}
+.receita button{background:#ffd778;color:#231a00;border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;cursor:pointer}
+.receita button:disabled{background:#44586e;color:#aebfd2;cursor:default}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;background:rgba(10,16,24,.9);border:1px solid #ffd778;color:#fff;padding:10px 16px;border-radius:999px;font-size:15px;z-index:15;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#instalar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);right:10px;z-index:7;background:#ffd778;color:#231a00;border:0;border-radius:12px;padding:10px 14px;font-weight:800;font-size:14px}
+</style>
+</head>
+<body>
+<div id="jogo"><canvas id="tela"></canvas></div>
+<div id="hud">
+  <div id="linhaTopo">
+    <div id="status">
+      <div class="rot">❤️ Vida <span id="vidaNum">100</span></div>
+      <div class="barraVida"><div id="vidaFill"></div></div>
+      <div id="relogio">☀️ Dia 1</div>
+    </div>
+    <div id="missao"><div class="tit">⭐ MISSÃO</div><div class="txt" id="missaoTxt">Explore o mundo</div></div>
+    <button id="btnPausa" type="button">⏸️</button>
+  </div>
+</div>
+<button id="instalar" class="oculto" type="button">📲 Instalar jogo</button>
+<div id="hotbar"></div>
+<div id="controles">
+  <div class="grupo">
+    <button class="btnC" id="btnEsq" type="button">◀️</button>
+    <button class="btnC" id="btnDir" type="button">▶️</button>
+  </div>
+  <div class="grupo">
+    <button class="btnC pequeno" id="btnCraft" type="button">🛠️</button>
+    <button class="btnC pequeno" id="btnModo" type="button">⛏️</button>
+    <button class="btnC" id="btnPulo" type="button">⬆️</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div class="tela" id="telaInicio">
+  <div class="cartao">
+    <h1>🌍 Terra Viva</h1>
+    <p>Você acordou numa terra desconhecida, só com as mãos. Corte árvores, cave a terra, construa um abrigo e sobreviva às noites — porque quando o sol se põe, as criaturas saem.</p>
+    <p><b>Como jogar:</b> use as setas para andar e pular. Toque e segure num bloco para cavar. Selecione um bloco na barra de baixo e toque num espaço vazio para construir. Com o botão 🛠️ você cria ferramentas melhores.</p>
+    <p>Sua primeira noite chega rápido. Construa um abrigo antes dela!</p>
+    <button class="botao" id="btnNovo" type="button">🌱 Começar mundo novo</button>
+    <button class="botao sec oculto" id="btnContinuar" type="button">▶️ Continuar meu mundo</button>
+    <p style="font-size:13px;color:#9fb6cf">Dica: no iPhone, toque em Compartilhar → Adicionar à Tela de Início para instalar o jogo.</p>
+  </div>
+</div>
+
+<div class="tela oculto" id="telaCraft">
+  <div class="cartao">
+    <h2>🛠️ Criar itens</h2>
+    <div id="listaReceitas"></div>
+    <button class="botao sec" id="btnFecharCraft" type="button">Voltar ao jogo</button>
+  </div>
+</div>
+
+<div class="tela oculto" id="telaPausa">
+  <div class="cartao">
+    <h2>⏸️ Pausa</h2>
+    <p id="pausaInfo"></p>
+    <button class="botao" id="btnVoltar" type="button">▶️ Voltar ao jogo</button>
+    <button class="botao sec" id="btnSalvar" type="button">💾 Salvar agora</button>
+    <button class="botao sec" id="btnMenu" type="button">🏠 Menu principal</button>
+  </div>
+</div>
+
+<div class="tela oculto" id="telaFim">
+  <div class="cartao">
+    <h1 id="fimTitulo">Fim de jogo</h1>
+    <p id="fimTexto"></p>
+    <button class="botao" id="btnRenasc" type="button">🌅 Renascere continuar</button>
+    <button class="botao sec" id="btnMenu2" type="button">🏠 Menu principal</button>
+  </div>
+</div>
+<script>
+"use strict";
+var TILE=32,W=240,H=100;
+var B={AR:0,GRAMA:1,TERRA:2,PEDRA:3,MADEIRA:4,TABUA:5,FOLHA:6,FERRO:7,TOCHA:8,BANCADA:9,FORNALHA:10,AREIA:11,VIDRO:12};
+var NOMES={};NOMES[B.GRAMA]="Grama";NOMES[B.TERRA]="Terra";NOMES[B.PEDRA]="Pedra";NOMES[B.MADEIRA]="Madeira";NOMES[B.TABUA]="Tábua";NOMES[B.FOLHA]="Folhas";NOMES[B.FERRO]="Minério de ferro";NOMES[B.TOCHA]="Tocha";NOMES[B.BANCADA]="Bancada";NOMES[B.FORNALHA]="Fornalha";NOMES[B.AREIA]="Areia";NOMES[B.VIDRO]="Vidro";
+var ICONES={};ICONES[B.TERRA]="🟫";ICONES[B.PEDRA]="🪨";ICONES[B.MADEIRA]="🪵";ICONES[B.TABUA]="🟧";ICONES[B.TOCHA]="🔦";ICONES[B.BANCADA]="🪑";ICONES[B.FORNALHA]="🔥";ICONES[B.AREIA]="🏖️";ICONES[B.VIDRO]="🪟";ICONES[B.FERRO]="⛏️";
+var DURO={};DURO[B.GRAMA]=0.4;DURO[B.TERRA]=0.4;DURO[B.AREIA]=0.35;DURO[B.PEDRA]=1.4;DURO[B.MADEIRA]=0.9;DURO[B.TABUA]=0.7;DURO[B.FOLHA]=0.15;DURO[B.FERRO]=2.2;DURO[B.VIDRO]=0.3;DURO[B.BANCADA]=0.7;DURO[B.FORNALHA]=1.4;DURO[B.TOCHA]=0.1;
+var SOLIDO={};[B.GRAMA,B.TERRA,B.PEDRA,B.MADEIRA,B.TABUA,B.FOLHA,B.FERRO,B.BANCADA,B.FORNALHA,B.AREIA,B.VIDRO].forEach(function(b){SOLIDO[b]=true;});
+var mundo=new Uint8Array(W*H);
+function idx(x,y){return y*W+x;}
+function bloco(x,y){if(x<0||y<0||x>=W||y>=H)return B.PEDRA;return mundo[idx(x,y)];}
+function porBloco(x,y,b){if(x>=0&&y>=0&&x<W&&y<H)mundo[idx(x,y)]=b;}
+function aleatorio(seed){var s=seed;return function(){s=(s*1103515245+12345)%2147483648;return s/2147483648;};}
+var superficie=[];
+function gerarMundo(seed){
+  mundo=new Uint8Array(W*H);superficie=[];
+  var rnd=aleatorio(seed||12345);
+  var base=34;
+  for(var x=0;x<W;x++){
+    var h=Math.round(base+Math.sin(x*0.11)*3+Math.sin(x*0.031+2)*5+(rnd()-0.5)*2);
+    superficie[x]=h;
+    for(var y=h;y<H;y++){
+      var b;
+      if(y===h)b=B.GRAMA;
+      else if(y<h+5)b=B.TERRA;
+      else b=B.PEDRA;
+      if(y>h+8&&rnd()<0.012)b=B.FERRO;
+      if(y>h+3&&y<h+9&&rnd()<0.02)b=B.PEDRA;
+      porBloco(x,y,b);
+    }
+    porBloco(x,H-1,B.PEDRA);
+  }
+  for(var t=0;t<26;t++){
+    var tx=4+Math.floor(rnd()*(W-8)),ty=superficie[tx];
+    if(bloco(tx,ty)!==B.GRAMA)continue;
+    var alt=4+Math.floor(rnd()*3);
+    for(var i=1;i<=alt;i++)porBloco(tx,ty-i,B.MADEIRA);
+    for(var dx=-2;dx<=2;dx++)for(var dy=-2;dy<=0;dy++){
+      if(Math.abs(dx)===2&&dy===-2&&rnd()<0.6)continue;
+      var fx=tx+dx,fy=ty-alt+dy;
+      if(bloco(fx,fy)===B.AR)porBloco(fx,fy,B.FOLHA);
+    }
+  }
+  for(var c=0;c<40;c++){
+    var cx=Math.floor(rnd()*W),cy=superficie[cx]+8+Math.floor(rnd()*30);
+    var tam=2+Math.floor(rnd()*4);
+    for(var k=0;k<tam;k++){porBloco(cx+k,cy,B.AR);porBloco(cx+k,cy+1,B.AR);}
+  }
+}
+var jogador=null,inimigos=[],particulas=[],camera={x:0,y:0};
+var tempoDia=0.32,dia=1,rodando=false,pausado=false,modo="cavar";
+var DIA_DUR=170,NOITE_DUR=110;
+var missao=0,contadorMissao=0,chefeDerrotado=false;
+var MISSOES=[
+ {txt:"Colete 8 madeiras cortando árvores (segure o dedo no tronco)",meta:8,tipo:"madeira"},
+ {txt:"Abra 🛠️ e crie tábuas e uma bancada",meta:1,tipo:"bancada"},
+ {txt:"Construa um abrigo: coloque 12 blocos antes da noite",meta:12,tipo:"colocar"},
+ {txt:"Sobreviva à primeira noite",meta:1,tipo:"noite"},
+ {txt:"Crie uma picareta de pedra e mine 4 minérios de ferro",meta:4,tipo:"ferro"},
+ {txt:"Faça uma fornalha, funda ferro e crie a espada de ferro",meta:1,tipo:"espadaFerro"},
+ {txt:"Derrote o Rei Slime, que aparece à noite!",meta:1,tipo:"chefe"},
+ {txt:"Você venceu! Continue explorando e construindo seu mundo 🏰",meta:0,tipo:"livre"}
+];
+function novoJogador(){
+  var sx=Math.floor(W/2);
+  return {x:sx*TILE,y:(superficie[sx]-3)*TILE,w:22,h:30,vx:0,vy:0,dir:1,noChao:false,vida:100,vidaMax:100,inv:{},ferramentas:{picareta:1,espada:1},sel:0,invuln:0,ataqueCd:0};
+}
+function temInv(item){return jogador.inv[item]||0;}
+function darInv(item,q){jogador.inv[item]=(jogador.inv[item]||0)+q;atualizarHotbar();}
+function gastarInv(item,q){jogador.inv[item]=(jogador.inv[item]||0)-q;if(jogador.inv[item]<=0)delete jogador.inv[item];atualizarHotbar();}
+var HOTBAR_ITENS=[B.TERRA,B.PEDRA,B.MADEIRA,B.TABUA,B.TOCHA,B.BANCADA,B.FORNALHA,B.VIDRO];
+function atualizarHotbar(){
+  var hb=document.getElementById("hotbar");hb.innerHTML="";
+  HOTBAR_ITENS.forEach(function(b,i){
+    var d=document.createElement("div");d.className="slot"+(jogador&&jogador.sel===i?" sel":"");
+    d.innerHTML="<div>"+ICONES[b]+"</div><div class='nome'>"+NOMES[b]+"</div><div class='qtd'>"+(jogador?temInv(b):0)+"</div>";
+    d.onclick=function(){jogador.sel=i;atualizarHotbar();};
+    hb.appendChild(d);
+  });
+}
+var RECIPES=[
+ {id:"tabua",nome:"Tábua ×4",icone:"🟧",custo:[[B.MADEIRA,1]],faz:function(){darInv(B.TABUA,4);}},
+ {id:"bancada",nome:"Bancada",icone:"🪑",custo:[[B.TABUA,4]],faz:function(){darInv(B.BANCADA,1);progressoMissao("bancada",1);}},
+ {id:"tocha",nome:"Tocha ×4",icone:"🔦",custo:[[B.MADEIRA,1],[B.TERRA,1]],faz:function(){darInv(B.TOCHA,4);}},
+ {id:"picMadeira",nome:"Picareta de madeira",icone:"⛏️",custo:[[B.TABUA,3],[B.MADEIRA,2]],faz:function(){jogador.ferramentas.picareta=Math.max(jogador.ferramentas.picareta,2);toast("Picareta de madeira! Cava mais rápido.");}},
+ {id:"espMadeira",nome:"Espada de madeira",icone:"🗡️",custo:[[B.TABUA,2],[B.MADEIRA,1]],faz:function(){jogador.ferramentas.espada=Math.max(jogador.ferramentas.espada,2);toast("Espada de madeira! Dano maior.");}},
+ {id:"picPedra",nome:"Picareta de pedra",icone:"⛏️",custo:[[B.PEDRA,3],[B.MADEIRA,2]],faz:function(){jogador.ferramentas.picareta=Math.max(jogador.ferramentas.picareta,3);toast("Picareta de pedra! Agora minera ferro.");}},
+ {id:"espPedra",nome:"Espada de pedra",icone:"🗡️",custo:[[B.PEDRA,2],[B.MADEIRA,1]],faz:function(){jogador.ferramentas.espada=Math.max(jogador.ferramentas.espada,3);toast("Espada de pedra!");}},
+ {id:"fornalha",nome:"Fornalha",icone:"🔥",custo:[[B.PEDRA,8]],faz:function(){darInv(B.FORNALHA,1);}},
+ {id:"fundir",nome:"Fundir ferro (minério → barra)",icone:"🧱",custo:[["ferroMinerio",1]],faz:function(){darInv("ferro",1);toast("Barra de ferro pronta!");}},
+ {id:"espFerro",nome:"Espada de ferro",icone:"⚔️",custo:[["ferro",2],[B.MADEIRA,1]],faz:function(){jogador.ferramentas.espada=Math.max(jogador.ferramentas.espada,5);toast("Espada de ferro! Pronto para o Rei Slime.");progressoMissao("espadaFerro",1);}},
+ {id:"picFerro",nome:"Picareta de ferro",icone:"⛏️",custo:[["ferro",3],[B.MADEIRA,2]],faz:function(){jogador.ferramentas.picareta=Math.max(jogador.ferramentas.picareta,5);toast("Picareta de ferro!");}},
+ {id:"vidro",nome:"Vidro ×2",icone:"🪟",custo:[[B.AREIA,2]],faz:function(){darInv(B.VIDRO,2);}}
+];
+function nomeItem(it){return typeof it==="number"?NOMES[it]:(it==="ferro"?"Barra de ferro":"Minério de ferro");}
+function renderCraft(){
+  var L=document.getElementById("listaReceitas");L.innerHTML="";
+  RECIPES.forEach(function(r){
+    var pode=r.custo.every(function(c){return temInv(c[0])>=c[1];});
+    var custoTxt=r.custo.map(function(c){return c[1]+"× "+nomeItem(c[0])+" (você tem "+temInv(c[0])+")";}).join(" · ");
+    var d=document.createElement("div");d.className="receita";
+    d.innerHTML="<div class='info'><b>"+r.icone+" "+r.nome+"</b><br>"+custoTxt+"</div>";
+    var btn=document.createElement("button");btn.textContent="Criar";btn.disabled=!pode;
+    btn.onclick=function(){r.custo.forEach(function(c){gastarInv(c[0],c[1]);});r.faz();som(660,0.08,"square");renderCraft();atualizarHotbar();};
+    d.appendChild(btn);L.appendChild(d);
+  });
+}
+function progressoMissao(tipo,q){
+  var m=MISSOES[missao];if(!m||m.tipo!==tipo)return;
+  contadorMissao+=q;
+  if(contadorMissao>=m.meta){
+    toast("⭐ Missão cumprida! Nova missão desbloqueada.");
+    som(880,0.15,"square");setTimeout(function(){som(1174,0.2,"square");},120);
+    missao++;contadorMissao=0;
+    if(MISSOES[missao]&&MISSOES[missao].tipo==="chefe")toast("👑 O Rei Slime aparece na próxima noite. Prepare-se!");
+    salvarJogo();
+  }
+  atualizarMissao();
+}
+function atualizarMissao(){
+  var m=MISSOES[missao];
+  document.getElementById("missaoTxt").textContent=m?(m.meta>0?m.txt+" ("+contadorMissao+"/"+m.meta+")":m.txt):"Mundo livre";
+}
+var audioCtx=null;
+function som(freq,dur,tipo){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=tipo||"sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(0.12,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+var toastTimer=null;
+function toast(msg){
+  var t=document.getElementById("toast");t.textContent=msg;t.style.opacity="1";
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.style.opacity="0";},3200);
+}
+/* ===== Entrada (toque e teclado) ===== */
+var teclas={},toqueAtivo=null,alvoCavar=null,progressoCavar=0;
+function posMundo(px,py){return {x:px+camera.x,y:py+camera.y};}
+function tileDe(px,py){var p=posMundo(px,py);return {tx:Math.floor(p.x/TILE),ty:Math.floor(p.y/TILE)};}
+function alcance(tx,ty){
+  var cx=jogador.x+jogador.w/2,cy=jogador.y+jogador.h/2;
+  var dx=(tx+0.5)*TILE-cx,dy=(ty+0.5)*TILE-cy;
+  return Math.sqrt(dx*dx+dy*dy)<=TILE*4.6;
+}
+function poderPicareta(){return [0.6,1,1.7,2.6,3.4,4.5][jogador.ferramentas.picareta]||1;}
+function danoEspada(){return [0,8,14,22,30,40][jogador.ferramentas.espada]||8;}
+function soltarDrop(b){
+  if(b===B.GRAMA||b===B.TERRA)darInv(B.TERRA,1);
+  else if(b===B.PEDRA)darInv(B.PEDRA,1);
+  else if(b===B.MADEIRA){darInv(B.MADEIRA,1);progressoMissao("madeira",1);}
+  else if(b===B.TABUA)darInv(B.TABUA,1);
+  else if(b===B.FOLHA){if(Math.random()<0.25)darInv(B.MADEIRA,1);}
+  else if(b===B.FERRO){darInv("ferroMinerio",1);progressoMissao("ferro",1);toast("⛏️ Minério de ferro! Funda na fornalha.");}
+  else if(b===B.AREIA)darInv(B.AREIA,1);
+  else if(b===B.VIDRO)darInv(B.VIDRO,1);
+  else if(b===B.TOCHA)darInv(B.TOCHA,1);
+  else if(b===B.BANCADA)darInv(B.BANCADA,1);
+  else if(b===B.FORNALHA)darInv(B.FORNALHA,1);
+}
+function quebrarBloco(tx,ty){
+  var b=bloco(tx,ty);if(b===B.AR)return;
+  porBloco(tx,ty,B.AR);soltarDrop(b);som(180,0.07,"square");
+  for(var i=0;i<6;i++)particulas.push({x:(tx+0.5)*TILE,y:(ty+0.5)*TILE,vx:(Math.random()-0.5)*140,vy:-Math.random()*120-20,ttl:0.5,cor:corBloco(b)});
+}
+function colocarBloco(tx,ty){
+  var b=HOTBAR_ITENS[jogador.sel];
+  if(temInv(b)<=0){toast("Você não tem "+NOMES[b]+". Cave ou crie mais!");return;}
+  if(bloco(tx,ty)!==B.AR)return;
+  var px1=jogador.x,py1=jogador.y,px2=jogador.x+jogador.w,py2=jogador.y+jogador.h;
+  var bx1=tx*TILE,by1=ty*TILE,bx2=bx1+TILE,by2=by1+TILE;
+  if(SOLIDO[b]&&bx1<px2&&bx2>px1&&by1<py2&&by2>py1)return;
+  var viz=[[1,0],[-1,0],[0,1],[0,-1]].some(function(d){return bloco(tx+d[0],ty+d[1])!==B.AR;});
+  if(!viz)return;
+  porBloco(tx,ty,b);gastarInv(b,1);som(320,0.06,"square");progressoMissao("colocar",1);
+}
+function atacar(){
+  if(jogador.ataqueCd>0)return;
+  jogador.ataqueCd=0.35;som(500,0.06,"sawtooth");
+  var cx=jogador.x+jogador.w/2,cy=jogador.y+jogador.h/2;
+  var acertou=false;
+  inimigos.forEach(function(e){
+    var dx=(e.x+e.w/2)-cx,dy=(e.y+e.h/2)-cy;
+    if(Math.abs(dx)<TILE*2.2&&Math.abs(dy)<TILE*1.8&&Math.sign(dx||jogador.dir)===jogador.dir){
+      e.vida-=danoEspada();e.vx=jogador.dir*220;e.vy=-160;acertou=true;
+      for(var i=0;i<5;i++)particulas.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:(Math.random()-0.5)*160,vy:-Math.random()*140,ttl:0.4,cor:"#ff5b5b"});
+    }
+  });
+  if(acertou)som(240,0.08,"square");
+}
+var canvas=document.getElementById("tela"),ctx=canvas.getContext("2d");
+function redimensionar(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener("resize",redimensionar);redimensionar();
+canvas.addEventListener("pointerdown",function(ev){
+  if(!rodando||pausado)return;
+  toqueAtivo={x:ev.clientX,y:ev.clientY};
+  var t=tileDe(ev.clientX,ev.clientY);
+  var p=posMundo(ev.clientX,ev.clientY);
+  var inimigoPerto=inimigos.some(function(e){return p.x>e.x-14&&p.x<e.x+e.w+14&&p.y>e.y-14&&p.y<e.y+e.h+14;});
+  if(inimigoPerto){atacar();return;}
+  if(!alcance(t.tx,t.ty))return;
+  if(modo==="colocar"){colocarBloco(t.tx,t.ty);}
+  else{alvoCavar=t;progressoCavar=0;}
+});
+canvas.addEventListener("pointermove",function(ev){
+  if(!toqueAtivo)return;
+  toqueAtivo={x:ev.clientX,y:ev.clientY};
+  var t=tileDe(ev.clientX,ev.clientY);
+  if(modo==="cavar"&&alcance(t.tx,t.ty)){if(!alvoCavar||alvoCavar.tx!==t.tx||alvoCavar.ty!==t.ty){alvoCavar=t;progressoCavar=0;}}
+});
+function soltarToque(){toqueAtivo=null;alvoCavar=null;progressoCavar=0;}
+canvas.addEventListener("pointerup",soltarToque);
+canvas.addEventListener("pointercancel",soltarToque);
+function ligarBotao(id,ligar,desligar){
+  var b=document.getElementById(id);
+  b.addEventListener("pointerdown",function(e){e.preventDefault();ligar();});
+  b.addEventListener("pointerup",function(e){e.preventDefault();if(desligar)desligar();});
+  b.addEventListener("pointerleave",function(){if(desligar)desligar();});
+}
+var movEsq=false,movDir=false;
+ligarBotao("btnEsq",function(){movEsq=true;},function(){movEsq=false;});
+ligarBotao("btnDir",function(){movDir=true;},function(){movDir=false;});
+ligarBotao("btnPulo",function(){pular();});
+document.getElementById("btnModo").onclick=function(){modo=modo==="cavar"?"colocar":"cavar";this.textContent=modo==="cavar"?"⛏️":"🧱";toast(modo==="cavar"?"Modo cavar: segure num bloco":"Modo construir: toque num espaço vazio");};
+document.getElementById("btnCraft").onclick=function(){pausado=true;renderCraft();document.getElementById("telaCraft").classList.remove("oculto");};
+document.getElementById("btnFecharCraft").onclick=function(){document.getElementById("telaCraft").classList.add("oculto");pausado=false;};
+document.getElementById("btnPausa").onclick=function(){pausado=true;document.getElementById("pausaInfo").textContent="Dia "+dia+" · Missão: "+(MISSOES[missao]?MISSOES[missao].txt:"Mundo livre");document.getElementById("telaPausa").classList.remove("oculto");};
+document.getElementById("btnVoltar").onclick=function(){document.getElementById("telaPausa").classList.add("oculto");pausado=false;};
+document.getElementById("btnSalvar").onclick=function(){salvarJogo();toast("💾 Jogo salvo!");};
+function voltarMenu(){rodando=false;document.getElementById("telaPausa").classList.add("oculto");document.getElementById("telaFim").classList.add("oculto");document.getElementById("telaInicio").classList.remove("oculto");atualizarBotaoContinuar();}
+document.getElementById("btnMenu").onclick=voltarMenu;
+document.getElementById("btnMenu2").onclick=voltarMenu;
+window.addEventListener("keydown",function(e){teclas[e.key.toLowerCase()]=true;if(e.key===" "){e.preventDefault();pular();}if(e.key.toLowerCase()==="j")atacar();if(e.key.toLowerCase()==="c")document.getElementById("btnCraft").click();});
+window.addEventListener("keyup",function(e){teclas[e.key.toLowerCase()]=false;});
+function pular(){if(jogador&&jogador.noChao){jogador.vy=-520;jogador.noChao=false;som(420,0.07,"sine");}}
+/* ===== Física e colisão ===== */
+function colide(x,y,w,h){
+  var x1=Math.floor(x/TILE),x2=Math.floor((x+w-1)/TILE),y1=Math.floor(y/TILE),y2=Math.floor((y+h-1)/TILE);
+  for(var ty=y1;ty<=y2;ty++)for(var tx=x1;tx<=x2;tx++)if(SOLIDO[bloco(tx,ty)])return true;
+  return false;
+}
+function moverEntidade(e,dt){
+  e.vy+=1500*dt;if(e.vy>900)e.vy=900;
+  var nx=e.x+e.vx*dt;
+  if(!colide(nx,e.y,e.w,e.h))e.x=nx;else e.vx=0;
+  var ny=e.y+e.vy*dt;
+  e.noChao=false;
+  if(!colide(e.x,ny,e.w,e.h))e.y=ny;
+  else{
+    if(e.vy>0){e.y=Math.floor((ny+e.h)/TILE)*TILE-e.h-0.01;e.noChao=true;}
+    else if(e.vy<0){e.y=(Math.floor(ny/TILE)+1)*TILE+0.01;}
+    e.vy=0;
+  }
+  if(e.x<0)e.x=0;if(e.x>W*TILE-e.w)e.x=W*TILE-e.w;
+  if(e.y>H*TILE-40){e.y=H*TILE-40;e.noChao=true;}
+}
+/* ===== Inimigos ===== */
+function ehNoite(){return tempoDia>=0.55;}
+function gerarInimigo(tipo){
+  var lado=Math.random()<0.5?-1:1;
+  var sx=jogador.x+lado*(canvas.width/2+120);
+  sx=Math.max(40,Math.min(W*TILE-80,sx));
+  var tx=Math.floor(sx/TILE),ty=superficie[tx]||30;
+  var base={x:sx,y:(ty-3)*TILE,vx:0,vy:0,noChao:false,tipo:tipo,cd:0};
+  if(tipo==="slime"){base.w=26;base.h=20;base.vida=30;base.dano=8;base.vel=55;}
+  else if(tipo==="zumbi"){base.w=22;base.h=32;base.vida=55;base.dano=14;base.vel=48;}
+  else{base.w=64;base.h=48;base.vida=420;base.dano=22;base.vel=60;base.chefe=true;}
+  inimigos.push(base);
+}
+var spawnTimer=0,chefeSpawnado=false;
+function atualizarInimigos(dt){
+  spawnTimer-=dt;
+  if(ehNoite()){
+    var limite=3+dia;
+    if(spawnTimer<=0&&inimigos.length<limite){gerarInimigo(Math.random()<0.55?"slime":"zumbi");spawnTimer=4+Math.random()*4;}
+    var m=MISSOES[missao];
+    if(m&&m.tipo==="chefe"&&!chefeSpawnado){gerarInimigo("chefe");chefeSpawnado=true;toast("👑 O REI SLIME apareceu! Derrote-o!");som(140,0.4,"sawtooth");}
+  }
+  var cx=jogador.x+jogador.w/2;
+  for(var i=inimigos.length-1;i>=0;i--){
+    var e=inimigos[i];
+    var dir=Math.sign(cx-(e.x+e.w/2))||1;
+    if(e.tipo==="slime"||e.tipo==="chefe"){
+      e.cd-=dt;
+      if(e.noChao&&e.cd<=0){e.vx=dir*e.vel*(1+Math.random()*0.4);e.vy=e.tipo==="chefe"?-430:-360;e.cd=0.7+Math.random()*0.5;}
+      if(e.noChao)e.vx*=0.7;
+    }else{
+      e.vx=dir*e.vel;
+      if(e.noChao&&colide(e.x+dir*6,e.y,e.w,e.h))e.vy=-480;
+    }
+    moverEntidade(e,dt);
+    if(e.vida<=0){
+      for(var k=0;k<12;k++)particulas.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:(Math.random()-0.5)*220,vy:-Math.random()*200,ttl:0.6,cor:e.chefe?"#ffd778":"#7ee787"});
+      som(160,0.15,"square");
+      if(e.chefe){
+        chefeDerrotado=true;progressoMissao("chefe",1);
+        darInv("ferro",5);toast("🏆 Rei Slime derrotado! +5 barras de ferro");
+        mostrarFim(true);
+      }else if(Math.random()<0.4){darInv(B.TERRA,1);}
+      inimigos.splice(i,1);continue;
+    }
+    var dx=(e.x+e.w/2)-cx,dy=(e.y+e.h/2)-(jogador.y+jogador.h/2);
+    if(Math.abs(dx)<(e.w+jogador.w)/2+4&&Math.abs(dy)<(e.h+jogador.h)/2+4&&jogador.invuln<=0){
+      jogador.vida-=e.dano;jogador.invuln=0.8;jogador.vx=Math.sign(dx||1)*260;jogador.vy=-240;
+      som(110,0.2,"sawtooth");atualizarVida();
+      if(jogador.vida<=0){jogador.vida=0;mostrarFim(false);}
+    }
+  }
+}
+function atualizarVida(){
+  document.getElementById("vidaFill").style.width=Math.max(0,jogador.vida/jogador.vidaMax*100)+"%";
+  document.getElementById("vidaNum").textContent=Math.ceil(jogador.vida);
+}
+/* ===== Desenho ===== */
+function corBloco(b){
+  switch(b){
+    case B.GRAMA:return "#5da84e";case B.TERRA:return "#8a5a33";case B.PEDRA:return "#7d8590";
+    case B.MADEIRA:return "#6e4a26";case B.TABUA:return "#b07f3f";case B.FOLHA:return "#3f7d34";
+    case B.FERRO:return "#8a6d4f";case B.AREIA:return "#e3d29b";case B.VIDRO:return "#bfe8ff";
+    case B.BANCADA:return "#a9743a";case B.FORNALHA:return "#5b5b5b";case B.TOCHA:return "#ffb84d";
+    default:return "#999";
+  }
+}
+function desenharBloco(b,x,y){
+  ctx.fillStyle=corBloco(b);ctx.fillRect(x,y,TILE,TILE);
+  ctx.strokeStyle="rgba(0,0,0,.18)";ctx.strokeRect(x+0.5,y+0.5,TILE-1,TILE-1);
+  if(b===B.GRAMA){ctx.fillStyle="#8a5a33";ctx.fillRect(x,y+10,TILE,TILE-10);ctx.fillStyle="#6fbf5a";ctx.fillRect(x,y,TILE,10);}
+  else if(b===B.MADEIRA){ctx.fillStyle="rgba(0,0,0,.2)";ctx.fillRect(x+13,y,4,TILE);}
+  else if(b===B.TABUA){ctx.fillStyle="rgba(0,0,0,.22)";ctx.fillRect(x,y+10,TILE,3);ctx.fillRect(x,y+21,TILE,3);}
+  else if(b===B.FERRO){ctx.fillStyle="#d8a06a";ctx.fillRect(x+7,y+9,6,5);ctx.fillRect(x+19,y+18,7,5);ctx.fillRect(x+11,y+22,5,4);}
+  else if(b===B.PEDRA){ctx.fillStyle="rgba(255,255,255,.14)";ctx.fillRect(x+6,y+8,8,4);ctx.fillRect(x+18,y+20,7,4);}
+  else if(b===B.FOLHA){ctx.fillStyle="rgba(255,255,255,.16)";ctx.fillRect(x+5,y+6,7,6);ctx.fillRect(x+19,y+16,7,6);}
+  else if(b===B.TOCHA){ctx.fillStyle="#6e4a26";ctx.fillRect(x+14,y+14,4,16);ctx.fillStyle="#ffd778";ctx.beginPath();ctx.arc(x+16,y+11,6,0,7);ctx.fill();}
+  else if(b===B.BANCADA){ctx.fillStyle="#7a5527";ctx.fillRect(x+3,y+6,TILE-6,5);ctx.fillRect(x+5,y+18,4,12);ctx.fillRect(x+23,y+18,4,12);}
+  else if(b===B.FORNALHA){ctx.fillStyle="#2b2b2b";ctx.fillRect(x+9,y+13,14,11);ctx.fillStyle="#ff8c42";ctx.fillRect(x+12,y+17,8,5);}
+  else if(b===B.VIDRO){ctx.fillStyle="rgba(255,255,255,.35)";ctx.fillRect(x+5,y+5,9,4);}
+}
+function desenharJogador(){
+  var x=jogador.x-camera.x,y=jogador.y-camera.y;
+  ctx.fillStyle="#f2c48d";ctx.fillRect(x+5,y,12,11);
+  ctx.fillStyle="#3a2a1a";ctx.fillRect(x+5,y,12,4);
+  ctx.fillStyle="#2f6fb2";ctx.fillRect(x+4,y+11,14,11);
+  ctx.fillStyle="#54402a";ctx.fillRect(x+5,y+22,5,8);ctx.fillRect(x+12,y+22,5,8);
+  ctx.fillStyle="#222";ctx.fillRect(x+(jogador.dir>0?13:7),y+5,3,3);
+  if(jogador.ataqueCd>0.2){ctx.strokeStyle="#e8f1ff";ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+11,y+14,20,jogador.dir>0?-0.6:Math.PI-0.9,jogador.dir>0?0.9:Math.PI+0.6);ctx.stroke();ctx.lineWidth=1;}
+}
+function desenharInimigo(e){
+  var x=e.x-camera.x,y=e.y-camera.y;
+  if(e.tipo==="zumbi"){
+    ctx.fillStyle="#7fae6b";ctx.fillRect(x+5,y,12,11);
+    ctx.fillStyle="#4c6b3c";ctx.fillRect(x+4,y+11,14,12);
+    ctx.fillStyle="#3a3a3a";ctx.fillRect(x+5,y+23,5,9);ctx.fillRect(x+12,y+23,5,9);
+    ctx.fillStyle="#d33";ctx.fillRect(x+8,y+5,3,3);ctx.fillRect(x+13,y+5,3,3);
+  }else{
+    ctx.fillStyle=e.chefe?"#3fa7ff":"#57c96b";
+    ctx.beginPath();ctx.ellipse(x+e.w/2,y+e.h/2+3,e.w/2,e.h/2,0,0,7);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.35)";ctx.beginPath();ctx.ellipse(x+e.w/2-6,y+e.h/2-4,e.w/5,e.h/6,0,0,7);ctx.fill();
+    ctx.fillStyle="#10240f";ctx.fillRect(x+e.w/2-8,y+e.h/2-2,4,5);ctx.fillRect(x+e.w/2+5,y+e.h/2-2,4,5);
+    if(e.chefe){ctx.fillStyle="#ffd778";ctx.fillRect(x+e.w/2-10,y-8,20,7);ctx.fillRect(x+e.w/2-10,y-13,5,6);ctx.fillRect(x+e.w/2-2,y-13,5,6);ctx.fillRect(x+e.w/2+6,y-13,5,6);}
+  }
+  var maxV=e.chefe?420:(e.tipo==="zumbi"?55:30);
+  ctx.fillStyle="rgba(0,0,0,.5)";ctx.fillRect(x,y-8,e.w,4);
+  ctx.fillStyle="#e33";ctx.fillRect(x,y-8,e.w*Math.max(0,e.vida/maxV),4);
+}
+var overlay=document.createElement("canvas"),octx=overlay.getContext("2d");
+function desenhar(){
+  var Wpx=canvas.width,Hpx=canvas.height;
+  var noite=ehNoite();
+  var ceuTopo=noite?"#0b1026":"#7ec8f7",ceuBaixo=noite?"#1b2a4a":"#cdeffd";
+  var g=ctx.createLinearGradient(0,0,0,Hpx);g.addColorStop(0,ceuTopo);g.addColorStop(1,ceuBaixo);
+  ctx.fillStyle=g;ctx.fillRect(0,0,Wpx,Hpx);
+  var solX=Wpx*(tempoDia<0.55?tempoDia/0.55:1),solY=90-Math.sin(Math.min(1,tempoDia/0.55)*Math.PI)*40;
+  ctx.fillStyle=noite?"#e8ecff":"#ffd93b";ctx.beginPath();ctx.arc(noite?Wpx-70:solX,noite?60:solY,noite?16:22,0,7);ctx.fill();
+  ctx.fillStyle=noite?"rgba(255,255,255,.5)":"rgba(255,255,255,.75)";
+  for(var n=0;n<5;n++){var nx=((n*260+performance.now()/90)%(Wpx+160))-80;ctx.beginPath();ctx.ellipse(nx,50+n*16,42,13,0,0,7);ctx.fill();}
+  var tx1=Math.max(0,Math.floor(camera.x/TILE)),tx2=Math.min(W-1,tx1+Math.ceil(Wpx/TILE)+1);
+  var ty1=Math.max(0,Math.floor(camera.y/TILE)),ty2=Math.min(H-1,ty1+Math.ceil(Hpx/TILE)+1);
+  for(var ty=ty1;ty<=ty2;ty++)for(var tx=tx1;tx<=tx2;tx++){
+    var b=bloco(tx,ty);if(b===B.AR)continue;
+    desenharBloco(b,tx*TILE-camera.x,ty*TILE-camera.y);
+  }
+  if(alvoCavar&&progressoCavar>0){
+    var b2=bloco(alvoCavar.tx,alvoCavar.ty);
+    var frac=Math.min(1,progressoCavar/(DURO[b2]||1));
+    ctx.strokeStyle="#fff";ctx.lineWidth=2;
+    ctx.strokeRect(alvoCavar.tx*TILE-camera.x+2,alvoCavar.ty*TILE-camera.y+2,TILE-4,TILE-4);
+    ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillRect(alvoCavar.tx*TILE-camera.x+3,alvoCavar.ty*TILE-camera.y+TILE-8,(TILE-6)*frac,4);
+    ctx.lineWidth=1;
+  }
+  inimigos.forEach(desenharInimigo);
+  desenharJogador();
+  particulas.forEach(function(p){ctx.fillStyle=p.cor;ctx.fillRect(p.x-camera.x-3,p.y-camera.y-3,6,6);});
+  var escuridao=noite?0.72:(tempoDia>0.45?0.35:0);
+  if(escuridao>0){
+    overlay.width=Wpx;overlay.height=Hpx;
+    octx.clearRect(0,0,Wpx,Hpx);
+    octx.fillStyle="rgba(4,6,20,"+escuridao+")";octx.fillRect(0,0,Wpx,Hpx);
+    octx.globalCompositeOperation="destination-out";
+    function luz(x,y,r){var rg=octx.createRadialGradient(x,y,4,x,y,r);rg.addColorStop(0,"rgba(0,0,0,1)");rg.addColorStop(1,"rgba(0,0,0,0)");octx.fillStyle=rg;octx.beginPath();octx.arc(x,y,r,0,7);octx.fill();}
+    luz(jogador.x+jogador.w/2-camera.x,jogador.y+jogador.h/2-camera.y,120);
+    for(var ty3=ty1;ty3<=ty2;ty3++)for(var tx3=tx1;tx3<=tx2;tx3++){
+      var bb=bloco(tx3,ty3);
+      if(bb===B.TOCHA)luz(tx3*TILE+16-camera.x,ty3*TILE+16-camera.y,150);
+      if(bb===B.FORNALHA)luz(tx3*TILE+16-camera.x,ty3*TILE+16-camera.y,110);
+    }
+    octx.globalCompositeOperation="source-over";
+    ctx.drawImage(overlay,0,0);
+  }
+}
+/* ===== Loop principal ===== */
+var ultimo=0,saveTimer=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(!rodando)return;
+  var dt=Math.min(0.05,(ts-ultimo)/1000||0.016);ultimo=ts;
+  if(pausado){desenhar();return;}
+  var dur=ehNoite()?NOITE_DUR:DIA_DUR;
+  tempoDia+=dt/(DIA_DUR+NOITE_DUR);
+  if(tempoDia>=1){
+    tempoDia=0;dia++;
+    progressoMissao("noite",1);
+    toast("🌅 Dia "+dia+"! Você sobreviveu à noite.");
+    jogador.vida=Math.min(jogador.vidaMax,jogador.vida+25);atualizarVida();
+  }
+  document.getElementById("relogio").textContent=(ehNoite()?"🌙 Noite ":"☀️ Dia ")+dia;
+  var vel=215;
+  jogador.vx=0;
+  if(movEsq||teclas["arrowleft"]||teclas["a"]){jogador.vx=-vel;jogador.dir=-1;}
+  if(movDir||teclas["arrowright"]||teclas["d"]){jogador.vx=vel;jogador.dir=1;}
+  if(teclas["arrowup"]||teclas["w"])pular();
+  jogador.ataqueCd-=dt;jogador.invuln-=dt;
+  moverEntidade(jogador,dt);
+  if(alvoCavar&&toqueAtivo){
+    var b=bloco(alvoCavar.tx,alvoCavar.ty);
+    if(b!==B.AR&&alcance(alvoCavar.tx,alvoCavar.ty)){
+      progressoCavar+=dt*poderPicareta();
+      if(Math.random()<0.3)som(200+Math.random()*80,0.04,"square");
+      if(progressoCavar>=(DURO[b]||1)){quebrarBloco(alvoCavar.tx,alvoCavar.ty);alvoCavar=null;progressoCavar=0;}
+    }else{alvoCavar=null;progressoCavar=0;}
+  }
+  atualizarInimigos(dt);
+  for(var i=particulas.length-1;i>=0;i--){var p=particulas[i];p.ttl-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;if(p.ttl<=0)particulas.splice(i,1);}
+  camera.x=Math.max(0,Math.min(W*TILE-canvas.width,jogador.x+jogador.w/2-canvas.width/2));
+  camera.y=Math.max(0,Math.min(H*TILE-canvas.height,jogador.y+jogador.h/2-canvas.height/2));
+  saveTimer-=dt;if(saveTimer<=0){salvarJogo();saveTimer=15;}
+  desenhar();
+}
+requestAnimationFrame(loop);
+/* ===== Salvar e carregar ===== */
+function salvarJogo(){
+  if(!jogador)return;
+  try{
+    var bin="";for(var i=0;i<mundo.length;i+=8192)bin+=String.fromCharCode.apply(null,mundo.subarray(i,i+8192));
+    var dados={mundo:btoa(bin),superficie:superficie,jogador:{x:jogador.x,y:jogador.y,vida:jogador.vida,inv:jogador.inv,ferramentas:jogador.ferramentas,sel:jogador.sel},dia:dia,tempoDia:tempoDia,missao:missao,contadorMissao:contadorMissao,chefeDerrotado:chefeDerrotado};
+    localStorage.setItem("terra-viva-save",JSON.stringify(dados));
+  }catch(e){}
+}
+function carregarJogo(){
+  try{
+    var d=JSON.parse(localStorage.getItem("terra-viva-save")||"null");if(!d)return false;
+    var bin=atob(d.mundo);mundo=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)mundo[i]=bin.charCodeAt(i);
+    superficie=d.superficie;
+    jogador=novoJogador();
+    jogador.x=d.jogador.x;jogador.y=d.jogador.y;jogador.vida=d.jogador.vida;
+    jogador.inv=d.jogador.inv||{};jogador.ferramentas=d.jogador.ferramentas||{picareta:1,espada:1};jogador.sel=d.jogador.sel||0;
+    dia=d.dia||1;tempoDia=d.tempoDia||0.32;missao=d.missao||0;contadorMissao=d.contadorMissao||0;chefeDerrotado=!!d.chefeDerrotado;
+    inimigos=[];chefeSpawnado=chefeDerrotado;
+    return true;
+  }catch(e){return false;}
+}
+function atualizarBotaoContinuar(){
+  var tem=false;try{tem=!!localStorage.getItem("terra-viva-save");}catch(e){}
+  document.getElementById("btnContinuar").classList.toggle("oculto",!tem);
+}
+function comecar(novo){
+  if(novo){gerarMundo(Math.floor(Math.random()*999999));jogador=novoJogador();dia=1;tempoDia=0.32;missao=0;contadorMissao=0;chefeDerrotado=false;chefeSpawnado=false;inimigos=[];salvarJogo();}
+  else if(!carregarJogo()){comecar(true);return;}
+  document.getElementById("telaInicio").classList.add("oculto");
+  rodando=true;pausado=false;
+  atualizarHotbar();atualizarVida();atualizarMissao();
+  toast("⭐ Missão: "+MISSOES[missao].txt);
+}
+document.getElementById("btnNovo").onclick=function(){comecar(true);};
+document.getElementById("btnContinuar").onclick=function(){comecar(false);};
+function mostrarFim(venceu){
+  pausado=true;
+  document.getElementById("fimTitulo").textContent=venceu?"🏆 Você venceu!":"💀 Você caiu...";
+  document.getElementById("fimTexto").textContent=venceu?"O Rei Slime foi derrotado e a Terra Viva está em paz — por enquanto. Continue construindo, cavando e explorando seu mundo!":"As criaturas da noite venceram desta vez. Você renasce no amanhecer, com seu mundo e seus itens guardados.";
+  document.getElementById("telaFim").classList.remove("oculto");
+  salvarJogo();
+}
+document.getElementById("btnRenasc").onclick=function(){
+  document.getElementById("telaFim").classList.add("oculto");
+  if(jogador.vida<=0){jogador.vida=jogador.vidaMax;var sx=Math.floor(W/2);jogador.x=sx*TILE;jogador.y=(superficie[sx]-3)*TILE;tempoDia=0.05;inimigos=[];}
+  pausado=false;atualizarVida();
+};
+atualizarBotaoContinuar();
+/* ===== Instalação (PWA) ===== */
+var promptInstalar=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();promptInstalar=e;document.getElementById("instalar").classList.remove("oculto");});
+document.getElementById("instalar").onclick=function(){if(promptInstalar){promptInstalar.prompt();promptInstalar.userChoice.then(function(){promptInstalar=null;document.getElementById("instalar").classList.add("oculto");});}};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
+</script>
+</body>
+</html>
